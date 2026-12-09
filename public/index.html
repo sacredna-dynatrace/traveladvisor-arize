@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>easyTravel AI 여행 어드바이저 · Dynatrace AI Observability Demo</title>
+  <title>easyTravel AI 여행 어드바이저 · Arize AX Observability Demo</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
       --line: #e5e7eb;
       --bg: #f6f8fb;
       --card: #ffffff;
-      --purple: #6f2da8;   /* Dynatrace accent */
+      --purple: #6f2da8;   /* observability accent */
       --teal: #0d9488;
       --amber: #d97706;
       --radius: 14px;
@@ -190,7 +190,7 @@
 <header class="top">
   <div class="wrap">
     <img src="/images/easytravel-logo.svg" alt="easyTravel">
-    <span class="demo-badge">Dynatrace AI Observability Demo</span>
+    <span class="demo-badge">Arize AX Observability Demo</span>
     <nav>
       <a href="#try">체험하기</a>
       <a href="#about">데모 소개</a>
@@ -198,7 +198,7 @@
       <a href="#pipelines">Pipeline 비교</a>
       <a href="#architecture">아키텍처</a>
       <a href="/guide.html#agent">Agent 동작 원리</a>
-      <a href="/guide.html#traceloop" class="nav-guide">적용 가이드</a>
+      <a href="/guide.html#arize" class="nav-guide">적용 가이드</a>
     </nav>
   </div>
 </header>
@@ -211,7 +211,7 @@
     <p class="lead">
       여행지를 입력하면 LLM이 여행 조언을 만들어 줍니다.
       이때 발생하는 모든 LLM 호출, RAG 검색, AI Agent의 Tool 실행이
-      <b>OpenTelemetry</b>로 <b>Dynatrace</b>에 실시간 수집되어,
+      <b>OpenInference(OpenTelemetry)</b>로 <b>Arize AX</b>에 실시간 수집되어,
       응답 시간 · Token 사용량 · 오류를 한눈에 확인할 수 있습니다.
     </p>
     <div class="config-chip" id="configChip"><span class="dot" id="configDot"></span><span id="configText">LLM 연결 정보를 확인하는 중…</span></div>
@@ -279,12 +279,12 @@
 <section class="block" id="about">
   <div class="wrap">
     <h2 class="title">이 데모는 무엇을 보여주나요?</h2>
-    <p class="sub">생성형 AI 애플리케이션은 “왜 느린지, 왜 비싼지, 왜 이상한 답을 했는지” 파악하기 어렵습니다. Dynatrace는 LLM 앱의 전 구간을 하나의 Trace로 연결해 보여줍니다.</p>
+    <p class="sub">생성형 AI 애플리케이션은 “왜 느린지, 왜 비싼지, 왜 이상한 답을 했는지” 파악하기 어렵습니다. Arize AX는 LLM 앱의 전 구간을 하나의 Trace로 연결해 보여줍니다.</p>
     <div class="grid g4">
       <div class="card">
         <div class="icon" style="background:#ede9fe">🔍</div>
         <h3>End-to-End 가시성</h3>
-        <p>사용자 요청 → 애플리케이션 → Vector 검색 → LLM 호출까지 하나의 Distributed Trace로 추적합니다.</p>
+        <p>사용자 요청 → 애플리케이션 → Vector 검색 → LLM 호출까지 하나의 Trace로 추적합니다.</p>
       </div>
       <div class="card">
         <div class="icon" style="background:#dcfce7">💰</div>
@@ -320,14 +320,12 @@
         <p>도시 이름을 입력하고 <b>추천 받기</b>를 누릅니다. 응답 언어는 한국어/English 중 선택할 수 있습니다.</p>
       </div>
       <div class="step">
-        <h3>Dynatrace에서 Trace 확인</h3>
-        <p><b>Distributed Tracing</b>에서 서비스 <code>travel-advisor</code>를 선택하면 LLM Span과 Token 정보를 볼 수 있습니다. <b>Users &amp; Sessions</b>에서 브라우저 요청을 선택하면 연결된 Backend Trace로 이동합니다.</p>
-        <p>참고: <a href="https://diw85600.apps.dynatrace.com/ui/apps/dynatrace.users.sessions/sessions/recent-sessions?tf=now-35m%3Bnow&amp;perspective=general&amp;sort=start_time%3Adescending#filtering=Frontends+%3D+TravelAdvisor" target="_blank" rel="noopener">RUM Session</a> · <a href="https://diw85600.apps.dynatrace.com/ui/apps/dynatrace.distributedtracing/explorer?filter=dt.smartscape.service+%3D+SERVICE-97DBA4B30DEF02D8&amp;v=requests" target="_blank" rel="noopener">Trace</a></p>
+        <h3>Arize AX에서 Trace 확인</h3>
+        <p><b>Tracing</b>에서 프로젝트 <code>travel-advisor</code>를 열면 요청별 Trace와 LLM Span의 입력·출력 메시지, Token 정보를 볼 수 있습니다. <code>metadata.pipeline</code>으로 Pipeline별로 걸러 볼 수 있습니다.</p>
       </div>
       <div class="step">
-        <h3>AI Observability 대시보드</h3>
-        <p><b>AI Observability</b> 앱 또는 Dashboard에서 Model별 요청 수, 지연 시간, Token 사용량 추이를 확인합니다.</p>
-        <p>참고: <a href="https://diw85600.apps.dynatrace.com/ui/apps/dynatrace.dashboards/dashboard/b8b75bca-6577-4692-8093-b815e8da2e51#vfilter_Service=3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*&amp;vfilter_Provider=3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*&amp;vfilter_JudgeModel=3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*&amp;vfilter_Metric=3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*&amp;vfilter_RunId=3420b2ac-f1cf-4b24-b62d-61ba1ba8ed05*&amp;from=%40d&amp;to=now%28%29&amp;tileIds=hero" target="_blank" rel="noopener">대시보드</a> · <a href="https://diw85600.apps.dynatrace.com/ui/apps/dynatrace.genai.observability/explorer-v2/service-explorer?perspective=AI+health&amp;tf=%40d%3Bnow&amp;detailsId=SERVICE-97DBA4B30DEF02D8&amp;sidebarOpen=false" target="_blank" rel="noopener">Dynatrace App</a></p>
+        <h3>평가 · 대시보드</h3>
+        <p>Arize AX의 <b>Dashboards</b>와 <b>Monitors</b>로 Model별 요청 수, 지연 시간, Token 사용량 추이를 보고, <b>Evals</b>로 답변 품질을 평가합니다.</p>
       </div>
     </div>
   </div>
@@ -337,10 +335,10 @@
 <section class="block" id="pipelines">
   <div class="wrap">
     <h2 class="title">Pipeline 비교</h2>
-    <p class="sub">같은 질문이라도 Pipeline에 따라 내부 동작과 Dynatrace에 보이는 Trace 구조가 달라집니다.</p>
+    <p class="sub">같은 질문이라도 Pipeline에 따라 내부 동작과 Arize AX에 보이는 Trace 구조가 달라집니다.</p>
     <div class="tbl-scroll">
       <table class="cmp">
-        <thead><tr><th>Pipeline</th><th>동작 방식</th><th>LLM 호출 수</th><th>Dynatrace에서 볼 포인트</th></tr></thead>
+        <thead><tr><th>Pipeline</th><th>동작 방식</th><th>LLM 호출 수</th><th>Arize AX에서 볼 포인트</th></tr></thead>
         <tbody>
           <tr>
             <td>None</td>
@@ -352,13 +350,13 @@
             <td>RAG</td>
             <td>여행 문서(<code>destinations/*.html</code>)를 Embedding → FAISS Vector 검색 → 검색 결과를 근거로 LLM 답변</td>
             <td>1회 + Embedding</td>
-            <td>Retriever/Embedding 단계와 LLM 단계의 시간 비중, 검색된 Context가 답변에 준 영향</td>
+            <td>RETRIEVER Span(검색된 문서)과 LLM Span의 시간 비중, 검색된 Context가 답변에 준 영향</td>
           </tr>
           <tr>
             <td>Agentic</td>
             <td>LangChain AI Agent가 <code>valid_city</code>, <code>travel_advice</code> 등 Tool을 선택·반복 실행</td>
             <td>여러 번 (가변)</td>
-            <td>Agent Workflow → Tool → LLM으로 이어지는 다단계 Trace, 반복 횟수와 누적 Token</td>
+            <td>AGENT → TOOL → LLM으로 이어지는 다단계 Trace, 반복 횟수와 누적 Token</td>
           </tr>
         </tbody>
       </table>
@@ -370,7 +368,7 @@
 <section class="block" id="architecture">
   <div class="wrap">
     <h2 class="title">구성 아키텍처</h2>
-    <p class="sub">GitHub Codespaces 안의 Kubernetes(kind) 클러스터에서 동작하며, OpenTelemetry 데이터를 Dynatrace로 직접 전송합니다.</p>
+    <p class="sub">GitHub Codespaces 안의 Kubernetes(kind) 클러스터에서 동작하며, Trace를 Arize AX로 직접 전송합니다.</p>
     <div class="arch">
       <svg viewBox="0 0 1080 470" role="img" aria-label="Travel Advisor 아키텍처 다이어그램" font-family="Noto Sans KR, Malgun Gothic, sans-serif">
         <defs>
@@ -418,9 +416,9 @@
 
         <!-- OTel SDK -->
         <rect x="218" y="332" width="424" height="84" rx="10" fill="#f5f0fb" stroke="#c4b5fd"/>
-        <text x="232" y="355" font-size="12" font-weight="700" fill="#6f2da8">OpenTelemetry 자동 계측 — Traceloop OpenLLMetry SDK</text>
-        <text x="232" y="377" font-size="12" fill="#1f2937">FastAPI · LangChain · LLM 호출을 Span으로 자동 생성</text>
-        <text x="232" y="397" font-size="12" fill="#1f2937">gen_ai.* 속성: Model · Token · 응답 시간 · 오류</text>
+        <text x="232" y="355" font-size="12" font-weight="700" fill="#6f2da8">OpenInference 계측 — arize-otel · LangChain Instrumentor</text>
+        <text x="232" y="377" font-size="12" fill="#1f2937">FastAPI · LangChain · LLM 호출을 Span으로 생성</text>
+        <text x="232" y="397" font-size="12" fill="#1f2937">CHAIN · AGENT · TOOL · LLM · RETRIEVER Span, Token · 오류</text>
 
         <!-- LLM providers -->
         <rect x="730" y="62" width="330" height="170" rx="14" fill="#fff" stroke="#cbd5e1"/>
@@ -432,15 +430,15 @@
         <text x="764" y="187" font-size="13" font-weight="700" fill="#1f2937">Amazon Bedrock</text>
         <text x="764" y="207" font-size="11" fill="#64748b">Converse API · Amazon Nova · Guardrails</text>
 
-        <!-- Dynatrace -->
+        <!-- Arize AX -->
         <rect x="730" y="262" width="330" height="188" rx="14" fill="#f5f0fb" stroke="#6f2da8" stroke-width="2"/>
-        <text x="748" y="288" font-size="15" font-weight="800" fill="#6f2da8">Dynatrace</text>
-        <text x="748" y="314" font-size="12" fill="#1f2937">• Grail — Trace · Metric · Log 통합 저장</text>
-        <text x="748" y="338" font-size="12" fill="#1f2937">• Distributed Tracing — 요청 단위 분석</text>
-        <text x="748" y="362" font-size="12" fill="#1f2937">• AI Observability — Model · Token · 비용</text>
-        <text x="748" y="386" font-size="12" fill="#1f2937">• Davis AI — 이상 탐지 · 근본 원인 분석</text>
-        <text x="748" y="410" font-size="12" fill="#1f2937">• Dashboards · Notebooks</text>
-        <text x="748" y="436" font-size="11" fill="#64748b">OTLP Endpoint: /api/v2/otlp</text>
+        <text x="748" y="288" font-size="15" font-weight="800" fill="#6f2da8">Arize AX</text>
+        <text x="748" y="314" font-size="12" fill="#1f2937">• Tracing — 요청별 Trace · Span 트리</text>
+        <text x="748" y="338" font-size="12" fill="#1f2937">• LLM Span — 메시지 · Model · Token</text>
+        <text x="748" y="362" font-size="12" fill="#1f2937">• Evals — LLM-as-a-Judge 품질 평가</text>
+        <text x="748" y="386" font-size="12" fill="#1f2937">• Monitors — 지연 · 오류 · Token 알림</text>
+        <text x="748" y="410" font-size="12" fill="#1f2937">• Dashboards</text>
+        <text x="748" y="436" font-size="11" fill="#64748b">OTLP Endpoint: otlp.arize.com</text>
 
         <!-- arrows -->
         <line x1="146" y1="218" x2="198" y2="218" stroke="#475569" stroke-width="2" marker-end="url(#ah)"/>
@@ -448,11 +446,11 @@
         <line x1="644" y1="258" x2="728" y2="160" stroke="#475569" stroke-width="2" marker-end="url(#ah)"/>
         <text x="662" y="196" font-size="11" fill="#475569">HTTPS</text>
         <path d="M644 374 L700 374 L700 356 L728 356" fill="none" stroke="#6f2da8" stroke-width="2.5" stroke-dasharray="7 4" marker-end="url(#ahp)"/>
-        <text x="650" y="398" font-size="11" fill="#6f2da8" font-weight="700">OTLP/HTTP</text>
+        <text x="650" y="398" font-size="11" fill="#6f2da8" font-weight="700">OTLP/gRPC</text>
       </svg>
       <div class="legend">
         <span><i style="border-color:#475569"></i>요청 흐름</span>
-        <span><i style="border-color:#6f2da8;border-top-style:dashed"></i>Telemetry (Trace · Metric · Log)</span>
+        <span><i style="border-color:#6f2da8;border-top-style:dashed"></i>Telemetry (Trace)</span>
         <span id="activeLegend"></span>
       </div>
     </div>
@@ -467,12 +465,12 @@
     <div class="guide-cta">
       <a href="/guide.html#agent">
         <h3>Agent 동작 원리</h3>
-        <p>AI Agent가 Tool을 골라 LLM을 여러 번 호출하는 과정과, 그 과정이 Dynatrace Trace로 어떻게 보이는지 설명합니다.</p>
+        <p>AI Agent가 Tool을 골라 LLM을 여러 번 호출하는 과정과, 그 과정이 Arize Trace로 어떻게 보이는지 설명합니다.</p>
         <span>Part 1 보기 →</span>
       </a>
-      <a href="/guide.html#traceloop">
-        <h3>Traceloop(OpenLLMetry) 적용 가이드</h3>
-        <p>Python·Node.js AI 앱에 코드 2줄로 Dynatrace AI Observability를 적용하는 절차, 검증 DQL, 운영 권장사항을 담았습니다.</p>
+      <a href="/guide.html#arize">
+        <h3>Arize AX(OpenInference) 적용 가이드</h3>
+        <p>Python·Node.js AI 앱에 OpenInference를 적용해 Arize AX로 Trace를 보내는 절차, 검증 방법, 운영 권장사항을 담았습니다.</p>
         <span>Part 2 보기 →</span>
       </a>
     </div>
@@ -490,11 +488,11 @@
       </div>
       <div class="card tip dt">
         <h3>② Agent 비용 · 지연 분석</h3>
-        <p><b>Agentic</b>으로 실행하면 LLM이 여러 번 호출됩니다. None 대비 누적 Token과 응답 시간이 얼마나 늘어나는지 Distributed Tracing에서 비교합니다.</p>
+        <p><b>Agentic</b>으로 실행하면 LLM이 여러 번 호출됩니다. None 대비 누적 Token과 응답 시간이 얼마나 늘어나는지 Arize AX의 Trace에서 비교합니다.</p>
       </div>
       <div class="card tip gr">
         <h3>③ 오류 · 장애 가시화</h3>
-        <p>LLM 인증 오류나 Guardrail 차단이 발생하면 해당 Span이 오류로 표시되고 예외 메시지가 함께 기록됩니다. Davis AI가 이상 징후로 탐지하는 흐름을 설명합니다.</p>
+        <p>LLM 인증 오류나 Guardrail 차단이 발생하면 해당 Span이 오류로 표시되고 예외 메시지가 함께 기록됩니다. Arize Monitor로 오류율·지연 증가를 알림 받는 흐름을 설명합니다.</p>
       </div>
     </div>
   </div>
@@ -504,8 +502,8 @@
   <div class="wrap">
     <div><img src="/images/easytravel-logo.svg" alt="easyTravel"></div>
     <div>
-      데모용 애플리케이션입니다 · This product is not officially supported by Dynatrace.<br>
-      Source: <a href="https://github.com/dynatrace/obslab-llm-observability" target="_blank" rel="noopener">dynatrace/obslab-llm-observability</a>
+      데모용 애플리케이션입니다 · This product is not officially supported by Arize or Dynatrace.<br>
+      Based on: <a href="https://github.com/dynatrace/obslab-llm-observability" target="_blank" rel="noopener">dynatrace/obslab-llm-observability</a>
     </div>
   </div>
 </footer>
@@ -572,7 +570,7 @@
     } catch (err) {
       const ms = Math.round(performance.now() - t0);
       advise.className = "answer error";
-      advise.innerHTML = `<b>답변 생성에 실패했습니다.</b><br>LLM 연결 설정(API Key, Model, 권한)을 확인해 주세요. 이 오류도 Dynatrace Trace에 오류 Span으로 기록됩니다.<br><small>${escapeHtml(String(err.message || err))}</small>`;
+      advise.innerHTML = `<b>답변 생성에 실패했습니다.</b><br>LLM 연결 설정(API Key, Model, 권한)을 확인해 주세요. 이 오류도 Arize AX Trace에 오류 Span으로 기록됩니다.<br><small>${escapeHtml(String(err.message || err))}</small>`;
       setMeta(pipeline, lang, prompt, ms);
     } finally {
       btn.disabled = false;
@@ -587,7 +585,7 @@
 
   function sendFeedback(kind) {
     fetch(`/api/v1/${kind}?prompt=` + encodeURIComponent(lastPrompt));
-    document.getElementById("feedbackMsg").textContent = "피드백이 기록되었습니다. (Dynatrace Log/Trace로 수집)";
+    document.getElementById("feedbackMsg").textContent = "피드백이 기록되었습니다. (Arize AX Trace로 수집)";
   }
 
   function escapeHtml(s) {

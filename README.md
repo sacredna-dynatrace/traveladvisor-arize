@@ -38,7 +38,7 @@ LLM은 [Anthropic Claude API](https://docs.anthropic.com/)(기본)과 [Amazon Be
 | 경로 | 설명 |
 |---|---|
 | `/` | 데모 UI |
-| `/guide.html` | (원본) Dynatrace/Traceloop 적용 가이드 |
+| `/guide.html` | Agent 동작 원리와 Arize AX(OpenInference) 적용 가이드 |
 | `/api/v1/completion?prompt=...&pipeline=none\|rag\|agentic&lang=ko\|en` | 답변 생성 |
 | `/api/v1/info` | 현재 Provider·Model·Embedding 모델·파이프라인 목록 |
 | `/api/v1/thumbsUp`, `/api/v1/thumbsDown` | 사용자 피드백 |

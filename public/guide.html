@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI 앱 Observability 가이드 · easyTravel Dynatrace Demo</title>
+  <title>AI 앱 Observability 가이드 · easyTravel Arize AX Demo</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -83,13 +83,13 @@
 <header class="top">
   <div class="wrap">
     <a href="/"><img src="/images/easytravel-logo.svg" alt="easyTravel"></a>
-    <span class="demo-badge">Dynatrace AI Observability Demo</span>
+    <span class="demo-badge">Arize AX Observability Demo</span>
     <nav>
       <a href="/#try">체험하기</a>
       <a href="/#about">데모 소개</a>
       <a href="/#architecture">아키텍처</a>
       <a href="/guide.html#agent">Agent 동작 원리</a>
-      <a href="/guide.html#traceloop" class="active">적용 가이드</a>
+      <a href="/guide.html#arize" class="active">적용 가이드</a>
     </nav>
   </div>
 </header>
@@ -97,10 +97,10 @@
 <div class="intro">
   <div class="wrap">
     <h1>AI 애플리케이션 Observability 가이드</h1>
-    <p>이 데모의 AI Agent가 어떻게 동작하는지, 그리고 여러분의 AI 앱에 Traceloop(OpenLLMetry)를 적용해 Dynatrace에서 관측하는 방법을 정리했습니다. easyTravel Travel Advisor에 실제로 적용하며 검증한 내용입니다.</p>
+    <p>이 데모의 AI Agent가 어떻게 동작하는지, 그리고 여러분의 AI 앱에 OpenInference를 적용해 Arize AX에서 관측하는 방법을 정리했습니다. easyTravel Travel Advisor에 실제로 적용하며 확인한 내용입니다.</p>
     <div class="tabs">
       <a href="#agent">Part 1 · Agent 동작 원리</a>
-      <a href="#traceloop">Part 2 · Traceloop 적용 가이드</a>
+      <a href="#arize">Part 2 · Arize AX 적용 가이드</a>
       <a href="/">← 데모로 돌아가기</a>
     </div>
   </div>
@@ -112,16 +112,16 @@
     <a href="#agent">한눈에 보기</a>
     <a href="#agent-parts">Agent 구성 요소</a>
     <a href="#agent-flow">요청 한 건의 흐름</a>
-    <a href="#agent-trace">Dynatrace에서 보이는 모습</a>
-    <b>Part 2 · Traceloop 적용 가이드</b>
-    <a href="#traceloop">1. 개요</a>
+    <a href="#agent-trace">Arize에서 보이는 모습</a>
+    <b>Part 2 · Arize AX 적용 가이드</b>
+    <a href="#arize">1. 개요</a>
     <a href="#g-prep">2. 사전 준비</a>
     <a href="#g-python">3. 5분 적용 (Python)</a>
     <a href="#g-node">3-1. Node.js 적용</a>
     <a href="#g-auto">4. 자동 계측 범위</a>
-    <a href="#g-agent">5. Agents topology 표시</a>
+    <a href="#g-agent">5. Agent·Tool·LLM Span 정리</a>
     <a href="#g-k8s">6. Kubernetes 배포</a>
-    <a href="#g-verify">7. 적용 검증 (DQL)</a>
+    <a href="#g-verify">7. 적용 검증</a>
     <a href="#g-ops">8. 운영 권장사항</a>
     <a href="#g-ref">9. 참고 문서</a>
   </aside>
@@ -131,7 +131,7 @@
     <div class="part">PART 1</div>
     <section id="agent">
       <h2>Agent 동작 원리 한눈에 보기</h2>
-      <p class="lead">여행사 창구 직원(<b>Agent</b>)이 필요한 도구(<b>Tool</b>)를 스스로 골라 쓰며 답을 만들고, <b>Dynatrace</b>는 그 모든 과정을 한 건의 Trace로 기록합니다.</p>
+      <p class="lead">여행사 창구 직원(<b>Agent</b>)이 필요한 도구(<b>Tool</b>)를 스스로 골라 쓰며 답을 만들고, <b>Arize AX</b>는 그 모든 과정을 한 건의 Trace로 기록합니다.</p>
       <div class="mermaid">
 flowchart LR
     U[사용자<br/>Web Browser] -->|여행지 요청| A[travel-advisor<br/>FastAPI]
@@ -141,7 +141,7 @@ flowchart LR
     P -->|Agentic| AG[travel-advisor-agent]
     AG --> T1[valid_city Tool]
     AG --> T2[travel_advice Tool]
-    A -. OpenTelemetry .-> DT[Dynatrace]
+    A -. OpenInference / OTLP .-> AX[Arize AX]
       </div>
       <p>None은 LLM을 한 번 호출하고, RAG는 문서를 먼저 검색한 뒤 호출합니다. Agentic은 LLM이 스스로 판단해 여러 번 호출되는 구조라서 <b>보이지 않으면 비용과 지연을 통제할 수 없습니다.</b></p>
     </section>
@@ -177,13 +177,15 @@ Action: {"action": "Final Answer", "action_input": "최종 답변"}</code></pre>
               max_iterations=10)            # 무한 루프 방지</code></pre></div>
 
       <h3>④ Observability 래퍼</h3>
-      <p>Agent 실행 전체를 OpenTelemetry GenAI 표준 속성으로 표시해, Dynatrace AI Observability의 <b>Agents topology</b>에 Agent로 나타나게 합니다.</p>
-      <div class="code"><span class="lang">python</span><pre><code>@traceloop_agent(name="travel-advisor-agent")
-def _invoke_agent(self, model, task):
-    span = trace.get_current_span()
-    span.set_attribute("gen_ai.operation.name", "invoke_agent")
-    span.set_attribute("gen_ai.agent.name", "travel-advisor-agent")
-    return self.agent_executor.invoke({"input": task})</code></pre></div>
+      <p>Agent 실행 전체를 OpenInference <b>AGENT</b> Span으로 감쌉니다. Arize는 <code>openinference.span.kind</code> 값으로 Span 종류(AGENT · CHAIN · TOOL · LLM · RETRIEVER)를 구분하고, <code>agent.name</code>으로 Agent를 표시합니다.</p>
+      <div class="code"><span class="lang">python</span><pre><code>attributes = {
+    "openinference.span.kind": "AGENT",
+    "agent.name": "travel-advisor-agent",
+    "input.value": task,
+}
+with tracer.start_as_current_span("travel-advisor-agent", attributes=attributes) as span:
+    response = self.agent_executor.invoke({"input": task})
+    span.set_attribute("output.value", response["output"])</code></pre></div>
     </section>
 
     <section id="agent-flow">
@@ -211,310 +213,290 @@ sequenceDiagram
     </section>
 
     <section id="agent-trace">
-      <h2>Dynatrace에서 보이는 모습</h2>
-      <p>모든 단계가 하나의 Trace로 연결되고, LLM·Tool Span에는 <code>gen_ai.agent.name</code>이 붙어 "이 Agent가 요청 한 건에 Token을 얼마나 썼는지", "어느 단계가 느렸는지"를 바로 볼 수 있습니다.</p>
-      <div class="code"><span class="lang">trace</span><pre><code>/api/v1/completion                     ← FastAPI 요청
- └ travel_answer_generator.workflow
-    └ travel-advisor-agent.agent       ← invoke_agent (Agents topology의 Agent 노드)
-       └ AgentExecutor.workflow
-          ├ ChatAnthropic.chat          ← Agent 판단 (Token · 지연)
-          ├ valid_city.tool             ← execute_tool
-          │  └ anthropic.chat
-          ├ ChatAnthropic.chat
-          ├ travel_advice.tool          ← execute_tool
-          │  └ anthropic.chat
-          └ ChatAnthropic.chat          ← Final Answer</code></pre></div>
-      <div class="note dt">확인 위치: <b>AI Observability → Agents topology</b>에서 <code>travel-advisor → travel-advisor-agent → Anthropic → claude-haiku-4-5</code> 연결을, <b>Distributed Tracing</b>에서 위 Span 트리를 확인합니다.</div>
+      <h2>Arize에서 보이는 모습</h2>
+      <p>모든 단계가 하나의 Trace로 연결됩니다. LLM Span에는 입력·출력 메시지, Model, Token 수가 붙어 "이 Agent가 요청 한 건에 Token을 얼마나 썼는지", "어느 단계가 느렸는지"를 바로 볼 수 있습니다.</p>
+      <div class="code"><span class="lang">trace</span><pre><code>GET /api/v1/completion                 ← FastAPI 요청 (Trace root)
+ └ travel_answer_generator     [CHAIN]  ← metadata: pipeline, lang
+    └ travel-advisor-agent     [AGENT]
+       └ AgentExecutor         [AGENT]
+          ├ ChatAnthropic       [LLM]    ← Agent 판단 (Token · 지연)
+          ├ valid_city          [TOOL]
+          │  └ anthropic.messages [LLM]
+          ├ ChatAnthropic       [LLM]
+          ├ travel_advice       [TOOL]
+          │  └ anthropic.messages [LLM]
+          └ ChatAnthropic       [LLM]    ← Final Answer</code></pre></div>
+      <div class="note dt">확인 위치: Arize AX의 <b>Tracing → <code>travel-advisor</code> 프로젝트</b>에서 Trace를 열면 위 Span 트리와 각 LLM 호출의 메시지·Token을 볼 수 있습니다. Bedrock을 쓰면 <code>ChatBedrockConverse</code> / <code>bedrock.converse</code>로 보입니다.</div>
     </section>
 
     <!-- ===================== PART 2 ===================== -->
-    <div class="part">PART 2 · TRACELOOP(OPENLLMETRY) 적용 가이드</div>
-    <section id="traceloop">
+    <div class="part">PART 2 · ARIZE AX(OPENINFERENCE) 적용 가이드</div>
+    <section id="arize">
       <h2>1. 개요</h2>
-      <p class="lead">Python·Node.js AI 앱에 <b>코드 2줄</b>(import와 <code>Traceloop.init</code>)만 추가하면 LLM 호출, RAG, Agent 흐름이 OpenTelemetry로 Dynatrace에 수집됩니다.</p>
+      <p class="lead">Python AI 앱에 <b>초기화 코드 몇 줄</b>(<code>register()</code>와 Instrumentor)만 추가하면 LLM 호출, RAG, Agent 흐름이 OpenTelemetry로 Arize AX에 수집됩니다.</p>
       <ul>
-        <li><b>Traceloop OpenLLMetry</b>: OpenTelemetry 기반 오픈소스 SDK입니다. LLM SDK와 LangChain 같은 프레임워크를 자동 계측해 <code>gen_ai.*</code> 속성(Model, Token, 응답 시간)을 Span에 기록합니다.</li>
-        <li><b>Dynatrace</b>: OTLP/HTTP Endpoint(<code>/api/v2/otlp</code>)로 데이터를 받아 Grail에 저장하고, AI Observability 앱·Distributed Tracing·Davis AI로 분석합니다.</li>
+        <li><b>OpenInference</b>: Arize가 만든 오픈소스 계측 규약과 Instrumentor 모음입니다. OpenTelemetry Span에 <code>openinference.span.kind</code>, <code>llm.*</code>, <code>input.value</code>/<code>output.value</code> 같은 속성을 기록합니다.</li>
+        <li><b>arize-otel</b>: <code>register()</code> 한 번으로 TracerProvider와 Arize용 OTLP Exporter(Space ID·API Key 헤더 포함)를 설정해 주는 Python 패키지입니다.</li>
+        <li><b>Arize AX</b>: OTLP Endpoint(<code>otlp.arize.com</code>)로 Trace를 받아 프로젝트별로 Trace·Span 탐색, 평가(Evals), 대시보드, 모니터를 제공합니다.</li>
       </ul>
       <div class="mermaid">
 flowchart LR
     A[AI 앱<br/>Python · Node.js] -->|LLM 호출| B[LLM Provider<br/>Claude · Bedrock · OpenAI]
-    A -->|자동 계측| C[Traceloop SDK]
-    C -->|OTLP/HTTP| D[Dynatrace<br/>/api/v2/otlp]
-    D --> E[AI Observability<br/>Distributed Tracing · Davis AI]
+    A -->|자동 계측| C[OpenInference<br/>Instrumentor]
+    C -->|OTLP gRPC / HTTP| D[Arize AX<br/>otlp.arize.com]
+    D --> E[Tracing · Evals<br/>Dashboards · Monitors]
       </div>
     </section>
 
     <section id="g-prep">
       <h2>2. 사전 준비 체크리스트</h2>
-      <p>Endpoint 형식과 Python 버전이 가장 많이 막히는 부분입니다.</p>
+      <p>Space ID·API Key와 Endpoint 리전이 가장 많이 막히는 부분입니다.</p>
       <ul class="check">
-        <li><b>Dynatrace SaaS(DPS)</b>: Traces·Metrics powered by Grail, Log Analytics 활성화</li>
-        <li><b>API Token scope 3개</b>: <code>openTelemetryTrace.ingest</code>, <code>metrics.ingest</code>, <code>logs.ingest</code></li>
-        <li><b>OTLP Endpoint</b>: <code>https://&lt;tenant-id&gt;.live.dynatrace.com/api/v2/otlp</code> (<code>.apps.</code> 아님, 끝에 <code>/</code> 없음)</li>
-        <li><b>Python 3.10 이상</b>: <code>traceloop-sdk</code> 0.50.x는 Python 3.9에 설치되지 않음 (Node.js는 3-1장)</li>
-        <li><b>LLM SDK 버전</b>: anthropic, boto3, openai, langchain 등이 SDK 지원 범위인지 확인</li>
-        <li><b>네트워크</b>: 앱 실행 환경에서 Dynatrace Endpoint로 HTTPS(443) 아웃바운드 허용</li>
+        <li><b>Arize AX 계정</b>과 Trace를 받을 Space</li>
+        <li><b>Space ID · API Key</b>: Arize AX의 Space Settings → API Keys에서 확인·발급</li>
+        <li><b>Endpoint 리전</b>: 기본 <code>https://otlp.arize.com/v1</code>, EU 리전 Space는 <code>https://otlp.eu-west-1a.arize.com/v1</code></li>
+        <li><b>LLM SDK·프레임워크 버전</b>: 쓰는 라이브러리(LangChain, anthropic, boto3, openai 등)에 맞는 OpenInference Instrumentor가 있는지 확인 (4장)</li>
+        <li><b>네트워크</b>: 앱 실행 환경에서 Arize Endpoint로 아웃바운드 허용 (gRPC·HTTPS 모두 443)</li>
       </ul>
       <div class="tbl"><table>
-        <tr><th>항목</th><th>이 데모에서 검증한 값</th></tr>
+        <tr><th>항목</th><th>이 데모에서 확인한 값</th></tr>
         <tr><td>Python</td><td>3.11 (<code>python:3.11-bookworm</code>)</td></tr>
-        <tr><td>traceloop-sdk</td><td>0.50.1</td></tr>
+        <tr><td>arize-otel</td><td>0.14.2</td></tr>
+        <tr><td>openinference-instrumentation-langchain</td><td>0.1.91</td></tr>
+        <tr><td>opentelemetry-instrumentation-fastapi</td><td>0.67b1</td></tr>
         <tr><td>LangChain</td><td>langchain 0.3.14, langchain-anthropic 0.3.3, langchain-aws 0.2.10</td></tr>
-        <tr><td>wrapt</td><td>1.x (<code>wrapt&lt;2</code>)</td></tr>
         <tr><td>LLM</td><td>Claude Haiku 4.5, Amazon Nova 2 Lite (Bedrock)</td></tr>
       </table></div>
     </section>
 
     <section id="g-python">
       <h2>3. 5분 적용 (Python)</h2>
-      <p>초기화는 <b>LLM SDK나 LangChain을 import하기 전에</b> 한 번만 호출해야 자동 계측이 걸립니다.</p>
+      <p><code>register()</code>와 Instrumentor 설정은 <b>LLM 클라이언트나 LangChain 체인을 만들기 전에</b> 한 번만 실행해야 자동 계측이 걸립니다.</p>
       <h3>① 설치</h3>
-      <div class="code"><span class="lang">bash</span><pre><code>pip install traceloop-sdk "wrapt&lt;2"</code></pre></div>
+      <div class="code"><span class="lang">bash</span><pre><code>pip install arize-otel openinference-instrumentation-langchain
+# LangChain 없이 SDK를 직접 쓰면 해당 Instrumentor를 설치
+# pip install openinference-instrumentation-anthropic openinference-instrumentation-bedrock</code></pre></div>
       <h3>② 환경 변수</h3>
-      <div class="code"><span class="lang">bash</span><pre><code>export DT_ENDPOINT=https://&lt;tenant-id&gt;.live.dynatrace.com   # 끝에 / 없이
-export DT_TOKEN=dt0c01.xxxx                                  # scope 3개
-export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta  # Dynatrace는 delta 메트릭 수신
-export TRACELOOP_TELEMETRY=false                             # Traceloop 사용 통계 전송 끄기</code></pre></div>
+      <div class="code"><span class="lang">bash</span><pre><code>export ARIZE_SPACE_ID=&lt;YOUR_SPACE_ID&gt;
+export ARIZE_API_KEY=&lt;YOUR_API_KEY&gt;
+export ARIZE_PROJECT_NAME=my-ai-app          # Arize에 보이는 프로젝트 이름
+# export ARIZE_COLLECTOR_ENDPOINT=https://otlp.eu-west-1a.arize.com/v1   # EU 리전일 때만</code></pre></div>
       <h3>③ 초기화 코드 (앱 시작 파일 맨 위)</h3>
-      <div class="code"><span class="lang">python</span><pre><code>import os
-from traceloop.sdk import Traceloop
+      <div class="code"><span class="lang">python</span><pre><code>from arize.otel import register
+from openinference.instrumentation.langchain import LangChainInstrumentor
 
-Traceloop.init(
-    app_name="my-ai-app",                                     # Dynatrace 서비스 이름
-    api_endpoint=os.environ["DT_ENDPOINT"] + "/api/v2/otlp",  # https:// 로 시작해야 HTTP 전송
-    headers={"Authorization": f"Api-Token {os.environ['DT_TOKEN']}"},
-    disable_batch=True,   # 데모·개발용: 즉시 전송 (운영은 8장 참고)
-)
+# 인자를 생략하면 ARIZE_SPACE_ID / ARIZE_API_KEY / ARIZE_PROJECT_NAME 환경 변수를 읽음
+tracer_provider = register(project_name="my-ai-app")
+LangChainInstrumentor().instrument(tracer_provider=tracer_provider)
 
-# 이 아래에서 LLM SDK / LangChain import
-from anthropic import Anthropic</code></pre></div>
-      <p>앱 로그에 <code>Traceloop exporting traces to https://...</code>가 보이면 연결 설정은 끝난 것입니다.</p>
-      <h3>④ (선택) 업무 단위 묶기</h3>
-      <div class="code"><span class="lang">python</span><pre><code>from traceloop.sdk.decorators import workflow, task
+# 이 아래에서 LLM 클라이언트 / LangChain 체인 생성
+from langchain_anthropic import ChatAnthropic</code></pre></div>
+      <p>앱을 시작하면 <code>register()</code>가 프로젝트 이름과 Collector Endpoint를 출력합니다. 이 출력이 보이면 연결 설정은 끝난 것입니다(<code>verbose=False</code>로 끌 수 있음).</p>
+      <h3>④ (선택) 업무 단위 묶기와 metadata</h3>
+      <p>직접 만든 함수도 CHAIN · TOOL · AGENT Span으로 남길 수 있고, <code>using_metadata</code> / <code>using_session</code> 안에서 만들어진 OpenInference Span에는 같은 metadata·세션 ID가 붙습니다.</p>
+      <div class="code"><span class="lang">python</span><pre><code>from openinference.instrumentation import using_metadata, using_session
 
-@task(name="retrieve_docs")
-def retrieve(q): ...
+tracer = tracer_provider.get_tracer(__name__)
 
-@workflow(name="answer_question")
-def answer(q):
+@tracer.tool
+def retrieve(q: str) -&gt; list: ...
+
+@tracer.chain
+def answer(q: str) -&gt; str:
     docs = retrieve(q)
-    return llm_call(q, docs)</code></pre></div>
+    return llm_call(q, docs)
+
+with using_session("session-123"), using_metadata({"pipeline": "rag"}):
+    answer("Sydney")</code></pre></div>
     </section>
 
     <section id="g-node">
       <h2>3-1. Node.js 앱에 적용</h2>
-      <p><code>@traceloop/node-server-sdk</code>를 씁니다. Traceloop <b>OpenLLMetry Node.js SDK는 Metric을 생성하지 않아</b> Trace만 전송됩니다. Dynatrace 쪽 제약은 아니며, Dynatrace는 Node.js 앱이 보내는 OTLP Metric도 받습니다(Delta temporality 필수). Token 수는 Span 속성으로 수집되므로 아래 ⑤의 방법으로 Metric처럼 활용할 수 있습니다.</p>
+      <p>Node.js에는 <code>arize-otel</code> 같은 래퍼가 없으므로 OpenTelemetry Node SDK에 OpenInference Instrumentation을 등록하고, Exporter에 Arize 인증 헤더를 직접 넣습니다.</p>
       <h3>① 설치</h3>
-      <div class="code"><span class="lang">bash</span><pre><code>npm install @traceloop/node-server-sdk</code></pre></div>
+      <div class="code"><span class="lang">bash</span><pre><code>npm install @arizeai/openinference-instrumentation-anthropic @arizeai/openinference-semantic-conventions \
+  @opentelemetry/sdk-node @opentelemetry/sdk-trace-node @opentelemetry/exporter-trace-otlp-proto</code></pre></div>
+      <p>OpenAI·LangChain.js·Bedrock은 각각 <code>@arizeai/openinference-instrumentation-openai</code>, <code>-langchain</code>, <code>-bedrock</code>을 씁니다.</p>
       <h3>② 초기화 코드 (엔트리 파일 맨 위, LLM SDK보다 먼저)</h3>
-      <div class="code"><span class="lang">javascript</span><pre><code>// tracing.js — 다른 모듈보다 먼저 import 되어야 함
-import * as traceloop from "@traceloop/node-server-sdk";
+      <div class="code"><span class="lang">javascript</span><pre><code>// tracing.js
+import { NodeSDK, resources } from "@opentelemetry/sdk-node";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-node";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
+import { SEMRESATTRS_PROJECT_NAME } from "@arizeai/openinference-semantic-conventions";
+import { AnthropicInstrumentation } from "@arizeai/openinference-instrumentation-anthropic";
+import Anthropic from "@anthropic-ai/sdk";
 
-traceloop.initialize({
-  appName: "my-ai-app",
-  baseUrl: `${process.env.DT_ENDPOINT}/api/v2/otlp`,
-  headers: { Authorization: `Api-Token ${process.env.DT_TOKEN}` },
-  disableBatch: true,        // 데모·개발용 (운영은 false)
-  traceContent: true,        // 운영에서 프롬프트 원문을 남기지 않으려면 false
-});</code></pre></div>
+const instrumentation = new AnthropicInstrumentation();
+instrumentation.manuallyInstrument(Anthropic);   // ESM 환경에서 필요
+
+const sdk = new NodeSDK({
+  resource: resources.resourceFromAttributes({
+    "service.name": "my-ai-app",
+    [SEMRESATTRS_PROJECT_NAME]: "my-ai-app",       // Arize 프로젝트 이름
+  }),
+  spanProcessors: [
+    new BatchSpanProcessor(new OTLPTraceExporter({
+      url: "https://otlp.arize.com/v1/traces",
+      headers: {
+        "arize-space-id": process.env.ARIZE_SPACE_ID,
+        authorization: process.env.ARIZE_API_KEY,
+      },
+    })),
+  ],
+  instrumentations: [instrumentation],
+});
+sdk.start();</code></pre></div>
       <div class="code"><span class="lang">javascript</span><pre><code>// index.js
 import "./tracing.js";                    // 반드시 첫 줄
 import Anthropic from "@anthropic-ai/sdk"; // 그 다음 LLM SDK</code></pre></div>
-      <p>환경 변수로도 설정할 수 있습니다(이 경우에도 <code>traceloop.initialize()</code> 호출은 필요).</p>
-      <div class="code"><span class="lang">bash</span><pre><code>export TRACELOOP_BASE_URL=https://&lt;tenant-id&gt;.live.dynatrace.com/api/v2/otlp
-export TRACELOOP_HEADERS="Authorization=Api-Token%20&lt;dt0c01.xxxx&gt;"   # 공백은 %20</code></pre></div>
-      <h3>③ ESM · 번들러 환경</h3>
-      <p>Next.js·webpack처럼 import 순서를 보장하기 어려우면 <code>instrumentModules</code>로 모듈을 직접 넘깁니다.</p>
-      <div class="code"><span class="lang">javascript</span><pre><code>import * as traceloop from "@traceloop/node-server-sdk";
-import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
+      <div class="note">헤더 이름은 Python <code>arize-otel</code>이 보내는 값(<code>arize-space-id</code>, <code>authorization</code>)과 같습니다. 이 데모는 Python만 쓰므로 Node.js 예시는 실제 앱에서 검증하지 않았습니다. 처음 적용할 때는 7장 순서로 Trace가 들어오는지 꼭 확인하세요.</div>
+      <h3>③ Agent · Tool Span 직접 만들기</h3>
+      <p>프레임워크 없이 Agent 루프를 직접 짜면 OpenTelemetry API로 Span을 만들고 OpenInference 속성을 붙입니다.</p>
+      <div class="code"><span class="lang">javascript</span><pre><code>import { trace } from "@opentelemetry/api";
+const tracer = trace.getTracer("my-ai-app");
 
-traceloop.initialize({
-  appName: "my-ai-app",
-  baseUrl: `${process.env.DT_ENDPOINT}/api/v2/otlp`,
-  headers: { Authorization: `Api-Token ${process.env.DT_TOKEN}` },
-  instrumentModules: { anthropic: Anthropic, openAI: OpenAI },
-});</code></pre></div>
-      <h3>④ Workflow · Agent · Tool 묶기</h3>
-      <p><code>withWorkflow</code>, <code>withAgent</code>, <code>withTool</code> 함수를 씁니다. <code>withAgent</code> 안의 하위 Span에는 <code>gen_ai.agent.name</code>이 자동으로 붙습니다.</p>
-      <div class="code"><span class="lang">javascript</span><pre><code>import { withAgent, withTool } from "@traceloop/node-server-sdk";
-import { trace } from "@opentelemetry/api";
-
-const validCity = (city) =>
-  withTool({ name: "valid_city" }, async () => {
-    trace.getActiveSpan()?.setAttributes({
-      "gen_ai.operation.name": "execute_tool",
-      "gen_ai.tool.name": "valid_city",
+export const runAgent = (task) =&gt;
+  tracer.startActiveSpan("travel-advisor-agent", async (span) =&gt; {
+    span.setAttributes({
+      "openinference.span.kind": "AGENT",
+      "agent.name": "travel-advisor-agent",
+      "input.value": task,
     });
-    return askLlm(`Is ${city} a city? respond only with yes or no.`);
-  });
-
-export const runAgent = (task) =>
-  withAgent({ name: "travel-advisor-agent" }, async () => {
-    trace.getActiveSpan()?.setAttributes({
-      "gen_ai.operation.name": "invoke_agent",
-      "gen_ai.agent.name": "travel-advisor-agent",
-      "gen_ai.provider.name": "anthropic",
-    });
-    // ... Agent 루프: LLM 판단 → validCity() → ...
+    try {
+      const answer = await agentLoop(task);   // LLM 판단 → validCity() → ...
+      span.setAttribute("output.value", answer);
+      return answer;
+    } finally {
+      span.end();
+    }
   });</code></pre></div>
-      <h3>⑤ Token Metric이 필요할 때 (선택)</h3>
-      <p>Token 수는 Span 속성(<code>gen_ai.usage.input_tokens</code> / <code>output_tokens</code>)으로 이미 Grail에 저장되므로 <b>7. 적용 검증</b>의 DQL로 바로 집계할 수 있습니다. 장기 보관·Alert·대시보드용 Metric이 필요하면 아래 두 방법 중 하나를 쓰세요.</p>
-      <ul>
-        <li><b>OpenPipeline Span → Metric 추출 (권장)</b>: 앱 코드 변경 없이 Span 속성에서 Metric을 만듭니다.</li>
-        <li><b>OTel Metrics SDK로 직접 전송</b>: OpenLLMetry는 Trace용으로 두고, 별도 MeterProvider로 LLM 호출 후 값을 직접 기록합니다.</li>
-      </ul>
-      <div class="code"><span class="lang">bash</span><pre><code>npm install @opentelemetry/sdk-metrics @opentelemetry/exporter-metrics-otlp-proto</code></pre></div>
-      <div class="code"><span class="lang">javascript</span><pre><code>// metrics.js
-import { MeterProvider, PeriodicExportingMetricReader, AggregationTemporality } from "@opentelemetry/sdk-metrics";
-import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto";
-
-const exporter = new OTLPMetricExporter({
-  url: `${process.env.DT_ENDPOINT}/api/v2/otlp/v1/metrics`,
-  headers: { Authorization: `Api-Token ${process.env.DT_TOKEN}` }, // metrics.ingest 스코프 필요
-  temporalityPreference: AggregationTemporality.DELTA,          // 필수: Dynatrace는 Delta만 수용
-});
-
-export const meter = new MeterProvider({
-  readers: [new PeriodicExportingMetricReader({ exporter, exportIntervalMillis: 60000 })],
-}).getMeter("my-ai-app");
-
-export const tokenUsage = meter.createHistogram("gen_ai.client.token.usage");
-
-// LLM 호출 후:
-// tokenUsage.record(resp.usage.input_tokens,  { "gen_ai.token.type": "input",  "gen_ai.request.model": model });
-// tokenUsage.record(resp.usage.output_tokens, { "gen_ai.token.type": "output", "gen_ai.request.model": model });</code></pre></div>
-      <div class="note">Cumulative temporality로 보내면 Dynatrace가 Counter·Histogram을 거부합니다. 이 방식은 LLM 호출 지점마다 기록 코드를 넣어야 하므로, 코드 변경이 부담되면 OpenPipeline 방식을 쓰세요.</div>
     </section>
 
     <section id="g-auto">
       <h2>4. 자동 계측 범위</h2>
-      <p><code>traceloop-sdk</code> 0.50.1은 아래 라이브러리를 import만 하면 코드 수정 없이 계측합니다.</p>
+      <p>OpenInference는 라이브러리마다 별도 Instrumentor 패키지(<code>openinference-instrumentation-&lt;이름&gt;</code>)를 제공합니다. 쓰는 것만 설치해 <code>.instrument()</code>를 호출하면 됩니다. 주요 대상은 아래와 같습니다(전체 목록은 9장의 OpenInference 저장소 참고).</p>
       <div class="tbl"><table>
-        <tr><th>구분</th><th>자동 계측 대상</th></tr>
-        <tr><td>LLM Provider</td><td>OpenAI, Anthropic, Amazon Bedrock, SageMaker, Google Vertex AI · Gemini, Mistral, Cohere, Groq, Ollama, Together, Replicate, IBM watsonx, Aleph Alpha, Writer, Hugging Face Transformers</td></tr>
-        <tr><td>Agent · 프레임워크</td><td>LangChain, LlamaIndex, Haystack, CrewAI, OpenAI Agents SDK, Agno, MCP</td></tr>
-        <tr><td>Vector DB</td><td>Pinecone, Chroma, Qdrant, Weaviate, Milvus, LanceDB, Marqo, Redis</td></tr>
-        <tr><td>기타</td><td>requests, urllib3, PyMySQL</td></tr>
+        <tr><th>구분</th><th>Python Instrumentor</th></tr>
+        <tr><td>LLM Provider</td><td>OpenAI, Anthropic, Amazon Bedrock, Google GenAI · Vertex AI, Mistral, Groq, LiteLLM</td></tr>
+        <tr><td>Agent · 프레임워크</td><td>LangChain(LangGraph 포함), LlamaIndex, Haystack, CrewAI, DSPy, OpenAI Agents SDK, smolagents, Agno, MCP</td></tr>
       </table></div>
       <div class="tbl"><table>
         <tr><th>LLM Span 속성</th><th>예시 값</th></tr>
-        <tr><td><code>gen_ai.system</code></td><td><code>Anthropic</code>, <code>AWS</code></td></tr>
-        <tr><td><code>gen_ai.request.model</code> / <code>gen_ai.response.model</code></td><td><code>claude-haiku-4-5-20251001</code></td></tr>
-        <tr><td><code>gen_ai.usage.input_tokens</code> / <code>output_tokens</code></td><td><code>11</code> / <code>7</code></td></tr>
-        <tr><td><code>gen_ai.request.temperature</code>, <code>max_tokens</code></td><td><code>0.5</code>, <code>512</code></td></tr>
-        <tr><td><code>aws.bedrock.guardrail.id</code></td><td><code>gr123:DRAFT</code> (Bedrock Guardrail 사용 시)</td></tr>
-        <tr><td><code>gen_ai.prompt.*</code> / <code>gen_ai.completion.*</code></td><td>프롬프트·응답 원문 (8장에서 끄는 법)</td></tr>
+        <tr><td><code>openinference.span.kind</code></td><td><code>LLM</code>, <code>CHAIN</code>, <code>AGENT</code>, <code>TOOL</code>, <code>RETRIEVER</code></td></tr>
+        <tr><td><code>llm.provider</code> / <code>llm.system</code></td><td><code>anthropic</code>, <code>aws</code> / <code>anthropic</code>, <code>amazon</code></td></tr>
+        <tr><td><code>llm.model_name</code></td><td><code>claude-haiku-4-5-20251001</code>, <code>us.amazon.nova-2-lite-v1:0</code></td></tr>
+        <tr><td><code>llm.token_count.prompt</code> / <code>completion</code> / <code>total</code></td><td><code>11</code> / <code>7</code> / <code>18</code></td></tr>
+        <tr><td><code>llm.invocation_parameters</code></td><td><code>{"max_tokens": 512, "temperature": 0.5}</code></td></tr>
+        <tr><td><code>llm.input_messages.*</code> / <code>llm.output_messages.*</code></td><td>프롬프트·응답 메시지 (8장에서 숨기는 법)</td></tr>
+        <tr><td><code>input.value</code> / <code>output.value</code></td><td>Span 단위 입력·출력</td></tr>
+        <tr><td><code>metadata</code>, <code>session.id</code>, <code>user.id</code></td><td><code>{"pipeline": "agentic", "lang": "ko"}</code></td></tr>
       </table></div>
     </section>
 
     <section id="g-agent">
-      <h2>5. Agent·Tool을 Agents topology에 보이게 하기</h2>
-      <p>자동 계측만으로는 <b>Agents topology의 Agents가 0</b>으로 나올 수 있습니다. Dynatrace는 OpenTelemetry <b>GenAI agent semantic conventions</b>(<code>gen_ai.operation.name=invoke_agent</code>, <code>gen_ai.agent.name</code>)이 있는 Span을 Agent로 인식하는데, traceloop-sdk 0.50.1의 LangChain 계측은 <code>AgentExecutor</code>를 <code>workflow</code> Span으로만 남기기 때문입니다.</p>
-      <h3>① Agent 실행을 @agent로 감싸고 표준 속성 추가</h3>
+      <h2>5. Agent·Tool·LLM Span 정리하기</h2>
+      <p>LangChain Instrumentor만 켜도 <code>AgentExecutor</code>는 AGENT, <code>@tool</code> 함수는 TOOL Span으로 기록됩니다. 이 데모에서는 아래 세 가지를 추가로 정리했습니다.</p>
+      <h3>① LLM Span이 두 번 생기지 않게 하기</h3>
+      <p>LangChain Instrumentor와 Provider Instrumentor(Anthropic·Bedrock)를 함께 켜면 <b>LangChain LLM 호출 하나에 LLM Span이 두 개</b>(LangChain + SDK) 생겨 Token·비용이 2배로 집계됩니다. 이 데모는 LangChain Instrumentor만 켜고, LangChain을 거치지 않는 SDK 직접 호출(<code>Model.chat()</code>)만 LLM Span으로 직접 감쌌습니다.</p>
+      <div class="code"><span class="lang">python</span><pre><code>from openinference.instrumentation import get_llm_attributes, get_input_attributes
+
+with tracer.start_as_current_span("anthropic.messages", attributes={
+    "openinference.span.kind": "LLM",
+    **get_llm_attributes(provider="anthropic", system="anthropic", model_name=model,
+                         input_messages=[{"role": "user", "content": prompt}]),
+    **get_input_attributes(prompt),
+}) as span:
+    resp = client.messages.create(model=model, max_tokens=512, messages=[...])
+    span.set_attributes(get_llm_attributes(
+        output_messages=[{"role": "assistant", "content": text}],
+        token_count={"prompt": resp.usage.input_tokens,
+                     "completion": resp.usage.output_tokens,
+                     "total": resp.usage.input_tokens + resp.usage.output_tokens}))</code></pre></div>
+      <h3>② Tool 안의 LLM 호출을 Tool Span 밑에 붙이기</h3>
+      <p>OpenInference LangChain Tracer는 자신이 만든 Span을 OpenTelemetry의 "현재 Span"으로 설정하지 않습니다. 그래서 <code>@tool</code> 함수 안에서 만든 Span은 TOOL이 아니라 AGENT Span 밑에 붙습니다. <code>get_current_span()</code>으로 LangChain의 현재 Span을 찾아 부모로 지정합니다.</p>
       <div class="code"><span class="lang">python</span><pre><code>from opentelemetry import trace
-from traceloop.sdk.decorators import agent
+from openinference.instrumentation.langchain import get_current_span
 
-AGENT_NAME = "travel-advisor-agent"
-
-@agent(name=AGENT_NAME)   # 하위 LLM·Tool Span에도 gen_ai.agent.name 자동 전파
-def run_agent(task: str):
-    span = trace.get_current_span()
-    span.set_attribute("gen_ai.operation.name", "invoke_agent")
-    span.set_attribute("gen_ai.agent.name", AGENT_NAME)
-    span.set_attribute("gen_ai.agent.id", "travel-advisor-agent-v1")
-    span.set_attribute("gen_ai.agent.description", "Validates the city and gives travel advice")
-    span.set_attribute("gen_ai.provider.name", "anthropic")      # aws.bedrock, openai ...
-    span.set_attribute("gen_ai.request.model", "claude-haiku-4-5-20251001")
-    return agent_executor.invoke({"input": task})</code></pre></div>
-      <h3>② Tool 함수에 execute_tool 속성 추가</h3>
-      <div class="code"><span class="lang">python</span><pre><code>def mark_tool_span(name: str, description: str) -&gt; None:
-    span = trace.get_current_span()          # LangChain이 만든 Tool Span
-    span.set_attribute("gen_ai.operation.name", "execute_tool")
-    span.set_attribute("gen_ai.tool.name", name)
-    span.set_attribute("gen_ai.tool.type", "function")
-    span.set_attribute("gen_ai.tool.description", description)
-
-@tool
-def valid_city(city: str) -&gt; bool:
-    """Returns if the input is a valid city"""
-    mark_tool_span("valid_city", "Returns if the input is a valid city")
+lc_span = get_current_span()           # LangChain이 만든 TOOL Span (없으면 None)
+ctx = trace.set_span_in_context(lc_span) if lc_span else None
+with tracer.start_as_current_span("anthropic.messages", context=ctx, attributes=...):
     ...</code></pre></div>
-      <div class="note">OpenAI Agents SDK, CrewAI처럼 Agent 전용 계측이 있는 프레임워크는 이 작업이 필요 없을 수 있습니다. 먼저 Agents topology를 확인하고 0일 때만 추가하세요.</div>
+      <h3>③ 요청 단위 CHAIN Span과 metadata</h3>
+      <p>요청마다 CHAIN Span 하나를 만들고 <code>using_metadata</code>로 감싸면, 그 아래 LangChain Span 전체에 <code>pipeline</code>·<code>lang</code> metadata가 붙어 Arize에서 Pipeline별로 필터링할 수 있습니다.</p>
+      <div class="code"><span class="lang">python</span><pre><code>metadata = {"pipeline": pipeline, "lang": lang}
+with using_metadata(metadata), tracer.start_as_current_span(
+    "travel_answer_generator",
+    attributes={"openinference.span.kind": "CHAIN", "input.value": prompt},
+) as span:
+    result = pipelines[pipeline].start(model, prompt, lang)
+    span.set_attribute("output.value", result["message"])</code></pre></div>
     </section>
 
     <section id="g-k8s">
       <h2>6. 컨테이너 · Kubernetes 배포 설정</h2>
-      <p>토큰과 Endpoint는 코드에 넣지 말고 <b>Kubernetes Secret → 환경 변수</b>로 주입하세요.</p>
-      <div class="code"><span class="lang">dockerfile</span><pre><code>FROM python:3.11-bookworm          # 3.9 이미지는 traceloop-sdk 설치 실패
+      <p>API Key는 코드에 넣지 말고 <b>Kubernetes Secret → 환경 변수(또는 파일)</b>로 주입하세요.</p>
+      <div class="code"><span class="lang">dockerfile</span><pre><code>FROM python:3.11-bookworm
 COPY requirements.txt ./
-RUN pip install -r requirements.txt  # traceloop-sdk, "wrapt&lt;2" 포함
-ENV OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta \
-    TRACELOOP_TELEMETRY=false</code></pre></div>
-      <div class="code"><span class="lang">bash</span><pre><code>kubectl -n my-ai-app create secret generic dynatrace \
-  --from-literal=endpoint=https://&lt;tenant-id&gt;.live.dynatrace.com/api/v2/otlp \
-  --from-literal=token=&lt;dt0c01.xxxx&gt;</code></pre></div>
+RUN pip install -r requirements.txt  # arize-otel, openinference-instrumentation-langchain 포함</code></pre></div>
+      <div class="code"><span class="lang">bash</span><pre><code>kubectl -n my-ai-app create secret generic arize \
+  --from-literal=space-id=&lt;YOUR_SPACE_ID&gt; \
+  --from-literal=api-key=&lt;YOUR_API_KEY&gt;</code></pre></div>
       <div class="code"><span class="lang">yaml</span><pre><code>env:
-  - name: OTEL_ENDPOINT
-    valueFrom: { secretKeyRef: { name: dynatrace, key: endpoint } }
-  - name: API_TOKEN
-    valueFrom: { secretKeyRef: { name: dynatrace, key: token } }
+  - name: ARIZE_SPACE_ID
+    valueFrom: { secretKeyRef: { name: arize, key: space-id } }
+  - name: ARIZE_API_KEY
+    valueFrom: { secretKeyRef: { name: arize, key: api-key } }
+  - name: ARIZE_PROJECT_NAME
+    value: my-ai-app
   - name: OTEL_SERVICE_NAME
-    value: my-ai-app</code></pre></div>
+    value: my-ai-app
+  - name: OTEL_RESOURCE_ATTRIBUTES          # Trace가 어느 Pod에서 왔는지 구분
+    value: k8s.namespace.name=my-ai-app,k8s.deployment.name=my-ai-app</code></pre></div>
       <ul>
+        <li>이 데모는 Secret을 <code>/etc/secrets</code>에 파일로 마운트하고(<code>arize-space-id</code>, <code>arize-api-key</code>, <code>arize-project-name</code>), 환경 변수가 없으면 파일에서 읽습니다(<code>utils/tracing.py</code>).</li>
         <li>Secret을 바꾼 뒤에는 <code>kubectl rollout restart deploy/&lt;name&gt;</code>으로 Pod를 재시작해야 반영됩니다.</li>
-        <li>kind 로컬 클러스터에서는 <code>kind load docker-image</code>로 이미지를 올리고 <code>imagePullPolicy: Never</code>를 <b>한 번만</b> 선언합니다.</li>
-        <li>운영 클러스터에서는 ECR·Harbor 같은 Registry에 push하고 pull하는 방식을 씁니다.</li>
-        <li><code>OTEL_SERVICE_NAME</code>과 <code>app_name</code>을 같은 값으로 두면 서비스 이름이 하나로 보입니다.</li>
+        <li><code>register()</code>는 Resource를 만들 때 <code>OTEL_SERVICE_NAME</code>·<code>OTEL_RESOURCE_ATTRIBUTES</code>를 합치므로, k8s 속성이 Arize Span에도 함께 들어갑니다.</li>
+        <li>kind 로컬 클러스터에서는 <code>kind load docker-image</code>로 이미지를 올리고 <code>imagePullPolicy: Never</code>를 씁니다. 운영 클러스터에서는 ECR·Harbor 같은 Registry를 씁니다.</li>
       </ul>
     </section>
 
     <section id="g-verify">
       <h2>7. 적용 검증</h2>
-      <p>요청을 2~3번 보낸 뒤 1~2분 기다렸다가 아래 순서로 확인합니다.</p>
+      <p>요청을 2~3번 보낸 뒤 1분쯤 기다렸다가 아래 순서로 확인합니다.</p>
       <ol>
-        <li><b>앱 로그</b>: <code>Traceloop exporting traces to https://...</code> 확인, <code>Illegal header key</code> 오류 없음</li>
-        <li><b>Distributed Tracing</b>: 서비스 선택 → LLM Span의 <code>gen_ai.request.model</code>, Token 속성 확인</li>
-        <li><b>AI Observability</b>: Overview의 Model·Provider, Agents topology의 연결 확인</li>
-        <li><b>Notebooks(DQL)</b>: 아래 쿼리로 수치 확인</li>
+        <li><b>앱 로그</b>: <code>register()</code>가 출력한 프로젝트 이름·Endpoint 확인, Export 오류(<code>UNAUTHENTICATED</code> 등) 없음</li>
+        <li><b>Tracing</b>: Arize AX에서 프로젝트(<code>ARIZE_PROJECT_NAME</code>)를 열어 Trace 목록 확인</li>
+        <li><b>Span 트리</b>: Trace를 열어 CHAIN → AGENT → TOOL → LLM 구조와 LLM Span의 메시지·Token 확인</li>
+        <li><b>필터</b>: 아래 속성으로 원하는 Span만 골라 보기</li>
       </ol>
-      <h3>Model별 요청 수 · Token · 지연 시간</h3>
-      <div class="code"><span class="lang">DQL</span><pre><code>fetch spans, from: now() - 1h
-| filter isNotNull(gen_ai.request.model)
-| summarize requests = count(),
-            input_tokens = sum(gen_ai.usage.input_tokens),
-            output_tokens = sum(gen_ai.usage.output_tokens),
-            p95 = percentile(duration, 95),
-            by: { service.name, gen_ai.request.model }</code></pre></div>
-      <h3>Agent 실행 횟수와 소요 시간</h3>
-      <div class="code"><span class="lang">DQL</span><pre><code>fetch spans, from: now() - 1h
-| filter gen_ai.operation.name == "invoke_agent"
-| summarize runs = count(), avg_duration = avg(duration), by: { gen_ai.agent.name }</code></pre></div>
-      <h3>Tool별 호출 횟수</h3>
-      <div class="code"><span class="lang">DQL</span><pre><code>fetch spans, from: now() - 1h
-| filter gen_ai.operation.name == "execute_tool"
-| summarize calls = count(), by: { gen_ai.agent.name, gen_ai.tool.name }</code></pre></div>
-      <h3>실패한 LLM 호출</h3>
-      <div class="code"><span class="lang">DQL</span><pre><code>fetch spans, from: now() - 1h
-| filter isNotNull(gen_ai.system) and span.status_code == "error"
-| fields start_time, service.name, span.name, gen_ai.request.model
-| sort start_time desc</code></pre></div>
-      <p>Token 속성이 문자열로 들어오면 <code>toLong()</code>으로 감싸 합계를 구하세요.</p>
+      <div class="tbl"><table>
+        <tr><th>보고 싶은 것</th><th>필터 속성</th></tr>
+        <tr><td>Pipeline별 요청</td><td><code>metadata.pipeline</code> = <code>agentic</code> · <code>rag</code> · <code>none</code></td></tr>
+        <tr><td>LLM 호출만</td><td><code>span_kind</code> = <code>LLM</code></td></tr>
+        <tr><td>Model별 Token·지연</td><td><code>llm.model_name</code>, <code>llm.token_count.total</code>, latency</td></tr>
+        <tr><td>Tool 호출</td><td><code>span_kind</code> = <code>TOOL</code>, Span 이름(<code>valid_city</code> 등)</td></tr>
+        <tr><td>실패한 호출</td><td>status = <code>ERROR</code></td></tr>
+      </table></div>
+      <h3>Trace가 안 보일 때</h3>
+      <ul>
+        <li><b>Space ID·API Key</b>가 같은 Space의 값인지, 리전(US/EU) Endpoint가 맞는지 확인합니다.</li>
+        <li><code>register(log_to_console=True)</code>로 켜면 보내는 Span이 콘솔에도 출력되어, 계측이 되는지와 전송이 되는지를 나눠 확인할 수 있습니다.</li>
+        <li>LangChain Span이 하나도 없으면 <code>LangChainInstrumentor().instrument()</code>가 체인을 만들기 <b>전에</b> 호출됐는지 확인합니다.</li>
+      </ul>
     </section>
 
     <section id="g-ops">
       <h2>8. 운영 권장사항</h2>
       <div class="tbl"><table>
         <tr><th>항목</th><th>데모 설정</th><th>운영 권장</th><th>이유</th></tr>
-        <tr><td>프롬프트·응답 원문 수집</td><td>기본값(수집)</td><td><code>TRACELOOP_TRACE_CONTENT=false</code></td><td>개인정보·기밀이 Span에 남지 않도록. Token·Model·지연은 계속 수집</td></tr>
-        <tr><td>전송 방식</td><td><code>disable_batch=True</code></td><td><code>disable_batch=False</code></td><td>즉시 전송은 요청 경로에서 동기 export가 일어나 응답이 느려질 수 있음</td></tr>
-        <tr><td>토큰 관리</td><td>환경 변수·Codespaces secret</td><td>Kubernetes Secret 또는 Secret Manager</td><td>Ingest 전용 토큰은 읽기 권한 없이 발급</td></tr>
+        <tr><td>프롬프트·응답 원문 수집</td><td>기본값(수집)</td><td><code>OPENINFERENCE_HIDE_INPUTS=true</code>, <code>OPENINFERENCE_HIDE_OUTPUTS=true</code> (메시지만 숨기려면 <code>OPENINFERENCE_HIDE_INPUT_MESSAGES</code> / <code>OUTPUT_MESSAGES</code>)</td><td>개인정보·기밀이 Span에 남지 않도록. Token·Model·지연은 계속 수집</td></tr>
+        <tr><td>전송 방식</td><td><code>register()</code> 기본값(batch)</td><td>기본값 유지</td><td><code>batch=False</code>는 요청마다 동기로 전송해 응답이 느려질 수 있음 (디버깅용)</td></tr>
+        <tr><td>Key 관리</td><td>환경 변수·Codespaces secret</td><td>Kubernetes Secret 또는 Secret Manager</td><td>API Key는 Space 접근 권한이므로 코드·이미지에 넣지 않음</td></tr>
       </table></div>
       <ul>
-        <li><b>비용 가시화</b>: 7장 DQL의 Token 합계에 Model별 단가를 곱해 Dashboard로 만들면 팀·기능별 LLM 비용을 추적할 수 있습니다.</li>
-        <li><b>Agent 가드레일</b>: <code>max_iterations</code>를 제한하고, Agent당 LLM 호출 수·지연에 Davis 이상 탐지나 임계치 알림을 겁니다.</li>
-        <li><b>사용자 피드백</b>: 👍/👎 피드백을 로그나 Span 속성으로 남기면 답변 품질을 정량 지표로 볼 수 있습니다.</li>
+        <li><b>비용 가시화</b>: <code>llm.token_count.*</code>와 <code>llm.model_name</code>으로 Model별 Token을 집계해 Arize 대시보드로 만들면 기능별 LLM 비용을 추적할 수 있습니다.</li>
+        <li><b>Agent 가드레일</b>: <code>max_iterations</code>를 제한하고, Agent당 LLM 호출 수·지연·오류율에 Arize 모니터를 겁니다.</li>
+        <li><b>품질 평가</b>: 👍/👎 피드백이나 LLM-as-a-Judge 평가 결과를 Span annotation·Evals로 남기면 답변 품질을 정량 지표로 볼 수 있습니다.</li>
         <li><b>버전 고정</b>: <code>requirements.txt</code>에 버전을 고정하고, 올릴 때는 7장 검증을 다시 합니다.</li>
       </ul>
     </section>
@@ -522,11 +504,11 @@ ENV OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta \
     <section id="g-ref">
       <h2>9. 참고 문서</h2>
       <ul>
-        <li><a href="https://docs.dynatrace.com/docs/observe/dynatrace-for-ai-observability/get-started/openllmetry" target="_blank" rel="noopener">Get started with OpenLLMetry and AI Observability — Dynatrace Docs</a></li>
-        <li><a href="https://docs.dynatrace.com/docs/observe/dynatrace-for-ai-observability/ai-observability-app" target="_blank" rel="noopener">AI Observability app — Dynatrace Docs</a></li>
-        <li><a href="https://docs.dynatrace.com/docs/observe/dynatrace-for-ai-observability/terms-and-concepts" target="_blank" rel="noopener">Terms and concepts about AI Observability — Dynatrace Docs</a></li>
-        <li><a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md" target="_blank" rel="noopener">Semantic Conventions for GenAI agent spans — OpenTelemetry</a></li>
-        <li><a href="https://www.traceloop.com/docs/openllmetry/getting-started-ts" target="_blank" rel="noopener">OpenLLMetry Node.js getting started — Traceloop</a></li>
+        <li><a href="https://arize.com/docs/ax" target="_blank" rel="noopener">Arize AX Docs</a></li>
+        <li><a href="https://github.com/Arize-ai/openinference" target="_blank" rel="noopener">OpenInference — Instrumentor 목록과 예제 (GitHub)</a></li>
+        <li><a href="https://github.com/Arize-ai/openinference/tree/main/spec" target="_blank" rel="noopener">OpenInference Semantic Conventions (Span 속성 규약)</a></li>
+        <li><a href="https://pypi.org/project/arize-otel/" target="_blank" rel="noopener">arize-otel — PyPI</a></li>
+        <li><a href="https://pypi.org/project/openinference-instrumentation-langchain/" target="_blank" rel="noopener">openinference-instrumentation-langchain — PyPI</a></li>
       </ul>
       <a class="back" href="/">← 데모로 돌아가서 직접 실행해 보기</a>
     </section>
@@ -534,7 +516,7 @@ ENV OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta \
 </div>
 
 <footer>
-  <div class="wrap">데모용 문서입니다 · This product is not officially supported by Dynatrace.</div>
+  <div class="wrap">데모용 문서입니다 · This product is not officially supported by Arize or Dynatrace.</div>
 </footer>
 
 <script src="/vendor/mermaid.min.js"></script>
