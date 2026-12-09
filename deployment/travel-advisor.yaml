@@ -27,9 +27,8 @@ spec:
           imagePullPolicy: Never
           env:
             # ── Kubernetes metadata → OTel resource attributes ─────────────────────────
-            # Dynatrace가 OTel service를 Smartscape의 K8s cluster/namespace/workload/pod에
-            # 연결하려면 span/metric/log resource에 k8s.* 속성이 있어야 한다.
-            # (Traceloop은 Resource.create()를 쓰므로 OTEL_RESOURCE_ATTRIBUTES가 그대로 합쳐진다)
+            # span resource에 k8s.* 속성을 붙여 Arize에서 cluster/namespace/pod별로 trace를 구분한다.
+            # (arize.otel.register()는 Resource.create()를 쓰므로 OTEL_RESOURCE_ATTRIBUTES가 그대로 합쳐진다)
             # k8s.cluster.uid = kube-system namespace UID. deployment.sh가 ConfigMap k8s-cluster-info로 만든다.
             - name: K8S_CLUSTER_UID
               valueFrom:
@@ -109,8 +108,9 @@ spec:
         - name: secrets
           projected:
             sources:
+              # arize-space-id / arize-api-key / arize-project-name (utils/tracing.py)
               - secret:
-                  name: dynatrace
+                  name: arize
               - secret:
                   name: bedrock
               # provider / anthropic-key / anthropic-model (LLM_PROVIDER=anthropic)

@@ -4,6 +4,7 @@ import anthropic
 
 from models import Model
 from utils.secrets import read_secret
+from utils.tracing import llm_span
 
 from langchain_anthropic import ChatAnthropic
 from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
@@ -52,15 +53,28 @@ class AnthropicClaude(Model):
         return self.__langchain_embedding.embed_query(prompt)
 
     def chat(self, prompt) -> str:
-        response = self.__client.messages.create(
-            model=self.__model,
-            max_tokens=MAX_TOKENS,
-            temperature=TEMPERATURE,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        return "".join(
-            block.text for block in response.content if block.type == "text"
-        )
+        with llm_span(
+            "anthropic.messages",
+            provider="anthropic",
+            system="anthropic",
+            model_name=self.__model,
+            prompt=prompt,
+            invocation_parameters={"max_tokens": MAX_TOKENS, "temperature": TEMPERATURE},
+        ) as span:
+            response = self.__client.messages.create(
+                model=self.__model,
+                max_tokens=MAX_TOKENS,
+                temperature=TEMPERATURE,
+                messages=[{"role": "user", "content": prompt}],
+            )
+            text = "".join(
+                block.text for block in response.content if block.type == "text"
+            )
+            span.record_response(
+                text, response.usage.input_tokens, response.usage.output_tokens
+            )
+            span.set_attribute("llm.stop_reason", response.stop_reason or "")
+            return text
 
     @property
     def provider_name(self) -> str:

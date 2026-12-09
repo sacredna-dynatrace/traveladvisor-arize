@@ -4,6 +4,7 @@ import os
 
 from models import Model
 from utils.secrets import read_secret
+from utils.tracing import llm_span
 
 from langchain_aws.embeddings.bedrock import BedrockEmbeddings
 from langchain_aws import ChatBedrockConverse
@@ -25,6 +26,21 @@ DEFAULT_REGION = "us-east-1"
 
 MAX_TOKENS = 512
 TEMPERATURE = 0.5
+
+
+def _llm_system(model_id: str):
+    """OpenInference llm.system (model vendor) from a Bedrock model / inference profile ID."""
+    vendors = {
+        "anthropic.": "anthropic",
+        "amazon.": "amazon",
+        "meta.": "meta",
+        "mistral.": "mistralai",
+        "cohere.": "cohere",
+    }
+    for vendor, system in vendors.items():
+        if vendor in model_id:
+            return system
+    return None
 
 
 class Bedrock(Model):
@@ -95,11 +111,26 @@ class Bedrock(Model):
         if guardrail:
             request["guardrailConfig"] = guardrail
 
-        response = self.__client.converse(**request)
-        # When a guardrail intervenes, stopReason is "guardrail_intervened" and the
-        # output contains the blocked-message text configured on the guardrail.
-        content = response["output"]["message"]["content"]
-        return "".join(block.get("text", "") for block in content)
+        with llm_span(
+            "bedrock.converse",
+            provider="aws",
+            system=_llm_system(self.__model),
+            model_name=self.__model,
+            prompt=prompt,
+            invocation_parameters=request["inferenceConfig"],
+        ) as span:
+            response = self.__client.converse(**request)
+            # When a guardrail intervenes, stopReason is "guardrail_intervened" and the
+            # output contains the blocked-message text configured on the guardrail.
+            content = response["output"]["message"]["content"]
+            text = "".join(block.get("text", "") for block in content)
+            usage = response.get("usage", {})
+            span.record_response(text, usage.get("inputTokens"), usage.get("outputTokens"))
+            stop_reason = response.get("stopReason", "")
+            span.set_attribute("llm.stop_reason", stop_reason)
+            if stop_reason == "guardrail_intervened":
+                span.set_attribute("travel_advisor.guardrail_intervened", True)
+            return text
 
     @property
     def provider_name(self) -> str:

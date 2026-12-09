@@ -13,15 +13,21 @@ from langchain_core.prompts.chat import ChatPromptTemplate, MessagesPlaceholder
 from utils import format_message
 
 from opentelemetry import trace
-from traceloop.sdk.decorators import agent as traceloop_agent
+from openinference.instrumentation import (
+    get_attributes_from_context,
+    get_input_attributes,
+    get_output_attributes,
+)
+from openinference.semconv.trace import OpenInferenceSpanKindValues, SpanAttributes
 
-# Agent identity reported with the OpenTelemetry GenAI agent semantic conventions
-# (gen_ai.operation.name = invoke_agent, gen_ai.agent.*). Dynatrace AI Observability
-# uses these attributes to show the agent in "Agents topology".
+from utils.tracing import span_kind
+
+# Agent identity on the OpenInference AGENT span. Arize uses openinference.span.kind=AGENT
+# and agent.name to show the agent (and its tool calls) in the trace / agent graph views.
 AGENT_NAME = "travel-advisor-agent"
-AGENT_ID = "travel-advisor-agent-v1"
 AGENT_DESCRIPTION = "Checks whether the destination is a valid city and gives travel advice"
-PROVIDER_IDS = {"Anthropic Claude": "anthropic", "Amazon Bedrock": "aws.bedrock"}
+
+tracer = trace.get_tracer("travel-advisor.agent")
 
 
 class Agentic(Pipeline):
@@ -109,16 +115,17 @@ Begin! Reminder to ALWAYS respond with a valid json blob of a single action. Use
         print("Agent:", r)
         return format_message(r)
 
-    @traceloop_agent(name=AGENT_NAME)
     def _invoke_agent(self, model: Model, task: str) -> dict:
-        span = trace.get_current_span()
-        provider = PROVIDER_IDS.get(getattr(model, "provider_name", ""), "unknown")
-        span.set_attribute("gen_ai.operation.name", "invoke_agent")
-        span.set_attribute("gen_ai.agent.name", AGENT_NAME)
-        span.set_attribute("gen_ai.agent.id", AGENT_ID)
-        span.set_attribute("gen_ai.agent.description", AGENT_DESCRIPTION)
-        span.set_attribute("gen_ai.provider.name", provider)
-        span.set_attribute("gen_ai.system", provider)
-        span.set_attribute("gen_ai.request.model", getattr(model, "model_name", ""))
-        span.set_attribute("gen_ai.agent.tools", [t.name for t in self.tools])
-        return self.agent_executor.invoke({"input": task})
+        attributes = {
+            **span_kind(OpenInferenceSpanKindValues.AGENT),
+            **dict(get_attributes_from_context()),
+            **get_input_attributes(task),
+            SpanAttributes.AGENT_NAME: AGENT_NAME,
+            SpanAttributes.LLM_MODEL_NAME: getattr(model, "model_name", ""),
+            "agent.description": AGENT_DESCRIPTION,
+            "agent.tools": [t.name for t in self.tools],
+        }
+        with tracer.start_as_current_span(AGENT_NAME, attributes=attributes) as span:
+            response = self.agent_executor.invoke({"input": task})
+            span.set_attributes(get_output_attributes(response.get("output", "")))
+            return response

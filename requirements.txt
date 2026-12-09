@@ -6,11 +6,16 @@ langchain==0.3.14
 langchain_community==0.3.14
 langchain-aws == 0.2.10
 lxml == 5.2.2
-traceloop-sdk == 0.62.3  # emits gen_ai.provider.name (OTel GenAI semconv) for Dynatrace AI Observability ready-made dashboard
 uvicorn == 0.29.0
-wrapt<2  # traceloop 0.50.x LangChain instrumentation breaks with wrapt 2.x
 langchain-anthropic==0.3.3
 fastembed==0.5.1
-# OTel auto-instrumentation: traceloop-sdk 0.62.3이 끌어오는 opentelemetry-instrumentation 0.65b0과 버전을 맞춰야 함
-opentelemetry-instrumentation-fastapi==0.65b0
-opentelemetry-instrumentation-botocore==0.65b0
+
+# Arize AX tracing (OpenInference semantic conventions over OTLP)
+#   arize-otel  : register() -> TracerProvider + OTLP exporter to otlp.arize.com (space_id / api_key headers)
+#   openinference-instrumentation-langchain : chain / retriever / agent / tool / LLM spans
+#   (no -bedrock / -anthropic instrumentors: they would duplicate LangChain LLM spans, see utils/tracing.py)
+arize-otel==0.14.2
+openinference-instrumentation-langchain==0.1.91
+openinference-semantic-conventions==0.1.48
+# FastAPI inbound request spans (root span of each trace in Arize)
+opentelemetry-instrumentation-fastapi==0.67b1

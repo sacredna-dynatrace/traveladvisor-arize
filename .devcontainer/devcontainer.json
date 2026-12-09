@@ -56,14 +56,14 @@
 
 	// // Add recommended secrets
 	"secrets": {
-		"DT_ENDPOINT": {
-			"description": "eg. https://abc12345.live.dynatrace.com"
+		"ARIZE_SPACE_ID": {
+			"description": "Arize AX Space ID (Settings > API Keys)"
 		},
-		"DT_TOKEN": {
-			"description": "Dynatrace API token with these permissions: Ingest metrics, Ingest logs, Ingest events, Ingest OpenTelemetry, Read metrics, Write settings"
+		"ARIZE_API_KEY": {
+			"description": "Arize AX API key (Settings > API Keys)"
 		},
-		"DT_RUM_SNIPPET": {
-			"description": "(Optional) Dynatrace RUM JavaScript tag. Paste the full <script ...></script> copied from the tenant, eg. <script type=\"text/javascript\" src=\"https://js-cdn.dynatrace.com/jstag/.../..._complete.js\" crossorigin=\"anonymous\"></script>. Injected into every HTML <head>. Leave empty to disable RUM"
+		"ARIZE_PROJECT_NAME": {
+			"description": "(Optional) Arize tracing project name. Default: travel-advisor"
 		},
 		"AWS_DEFAULT_REGION": {
 			"description": "AWS Region to use, eg. us-east-1"
